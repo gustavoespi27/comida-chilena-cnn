@@ -33,7 +33,7 @@ de entrenamiento más parecida (**kNN con k = 1, similitud coseno**).
 
 | Parecido con la foto más cercana | Veredicto |
 |---|---|
-| bajo el umbral del 95 % de validación (≈ 65 %) | no es de mi recetario |
+| bajo el umbral del 95 % de validación (≈ 65 %) | no corresponde al dataset (no sugiere ningún plato) |
 | entre ese umbral y el del 85 % (≈ 69 %), o confianza softmax < 60 % | dudoso |
 | sobre ≈ 69 % y confianza ≥ 60 % | seguro |
 

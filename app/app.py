@@ -133,8 +133,7 @@ def veredicto(r):
     plato = ficha(r.indice)
     if r.estado == "ajena":
         titulo = "Esto no es de mi recetario"
-        frase = ("No se parece a ninguno de los 8 platos que conozco, así que no voy a inventar. "
-                 f"Lo más cercano sería <b>{escape(plato['nombre'].lower())}</b>, pero no me la juego.")
+        frase = ("Esta foto no corresponde a mi dataset: no es ninguno de los 8 platos que conozco.")
     elif r.estado == "dudosa":
         titulo = f"¿{plato['emoji']} {escape(plato['nombre'])}?"
         motivo = ("no se parece mucho a las fotos con las que aprendí"
@@ -222,31 +221,38 @@ with col_resultado:
     medidor(resultado.similitud)
     st.caption(f"Parecido con la foto de entrenamiento más cercana: {resultado.similitud:.0%}.")
 
-with st.expander("🔎 ¿Por qué lo creo?"):
-    c1, c2 = st.columns([1, 2])
-    with c1:
-        ruta = miniatura(resultado.vecino)
-        if ruta:
-            st.image(ruta, caption=f"Foto de entrenamiento más parecida "
-                                   f"({PLATOS[clases[resultado.clase_vecino]]['nombre']})",
-                     width="stretch")
-    with c2:
-        st.markdown(
-            "Hago dos cosas con la misma red (MobileNetV2 del NB05):\n\n"
-            "1. **Clasifico:** la capa final reparte la probabilidad entre los 8 platos. "
-            "Esa probabilidad siempre suma 100 %, aunque la foto sea de un perro: por eso no basta.\n"
-            "2. **Comparo:** antes de la capa final, la red resume la foto en 1.280 números. "
-            "Busco la foto de entrenamiento con el resumen más parecido (similitud coseno, "
-            "como un kNN con k = 1). Si ni la más parecida se acerca, la foto no es de mi recetario.\n\n"
-            f"Los límites salen de las 214 fotos de validación: el {modelo.ood['cobertura_validacion']:.0%} "
-            f"de ellas supera el {modelo.sim_rechazo:.0%} de parecido, y el "
-            f"{modelo.ood['cobertura_segura']:.0%} supera el {modelo.sim_segura:.0%}.")
-        tabla = pd.DataFrame({"Plato": [PLATOS[c]["nombre"] for c in clases],
-                              "Probabilidad": resultado.probabilidades})
-        st.dataframe(tabla.sort_values("Probabilidad", ascending=False), hide_index=True,
-                     width="stretch",
-                     column_config={"Probabilidad": st.column_config.ProgressColumn(
-                         format="percent", min_value=0.0, max_value=1.0)})
+EXPLICACION = (
+    "Hago dos cosas con la misma red (MobileNetV2 del NB05):\n\n"
+    "1. **Clasifico:** la capa final reparte la probabilidad entre los 8 platos. "
+    "Esa probabilidad siempre suma 100 %, aunque la foto sea de un perro: por eso no basta.\n"
+    "2. **Comparo:** antes de la capa final, la red resume la foto en 1.280 números. "
+    "Busco la foto de entrenamiento con el resumen más parecido (similitud coseno, "
+    "como un kNN con k = 1). Si ni la más parecida se acerca, la foto no es de mi dataset.\n\n"
+    f"Los límites salen de las 214 fotos de validación: el {modelo.ood['cobertura_validacion']:.0%} "
+    f"de ellas supera el {modelo.sim_rechazo:.0%} de parecido, y el "
+    f"{modelo.ood['cobertura_segura']:.0%} supera el {modelo.sim_segura:.0%}.")
+
+if resultado.estado == "ajena":
+    # Sin pistas de plato: si no la conoce, no sugiere ninguno.
+    with st.expander("🔎 ¿Por qué no la reconozco?"):
+        st.markdown(EXPLICACION)
+else:
+    with st.expander("🔎 ¿Por qué lo creo?"):
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            ruta = miniatura(resultado.vecino)
+            if ruta:
+                st.image(ruta, caption=f"Foto de entrenamiento más parecida "
+                                       f"({PLATOS[clases[resultado.clase_vecino]]['nombre']})",
+                         width="stretch")
+        with c2:
+            st.markdown(EXPLICACION)
+            tabla = pd.DataFrame({"Plato": [PLATOS[c]["nombre"] for c in clases],
+                                  "Probabilidad": resultado.probabilidades})
+            st.dataframe(tabla.sort_values("Probabilidad", ascending=False), hide_index=True,
+                         width="stretch",
+                         column_config={"Probabilidad": st.column_config.ProgressColumn(
+                             format="percent", min_value=0.0, max_value=1.0)})
 
 st.caption("Pebre se equivoca: aprendió de fotos de internet, con buena luz y buen emplatado. "
            "Con otras comidas parecidas (una hamburguesa, un ramen) a veces cree reconocer un "
