@@ -1,0 +1,21 @@
+{
+  "metodo": "kNN coseno sobre las 1280 características del GlobalAveragePooling (MobileNetV2, NB05)",
+  "k": 1,
+  "umbral_distancia": 0.34689,
+  "cobertura_validacion": 0.95,
+  "umbral_seguro": 0.31135,
+  "cobertura_segura": 0.85,
+  "accuracy_validacion": 0.9766,
+  "referencias": 860,
+  "distancia_validacion": {
+    "mediana": 0.25764,
+    "p99": 0.37272
+  },
+  "evaluacion_fotos_ajenas": {
+    "fotos": 192,
+    "rechazo_por_grupo": {
+      "no_comida": 1.0,
+      "otra_comida": 0.594
+    }
+  }
+}

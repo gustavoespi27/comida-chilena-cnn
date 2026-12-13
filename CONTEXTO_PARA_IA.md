@@ -47,6 +47,8 @@ Carpeta `dataset_comida_chilena/`, una subcarpeta por clase, archivos `<clase>_0
 | `scripts/busqueda_gpu.py`, `exportar_split_nb05.py`, `probar_transfer_learning.py` | Pruebas de hiperparámetros y de Transfer Learning en GPU (ver sección 6). |
 | `scripts/descargar_dataset.py`, `limpiar_y_revisar.py`, `aplicar_revision.py`, `renumerar.py` | Construcción del dataset (ya se ejecutaron; no hace falta repetirlos). |
 | `fuentes_dataset_comida_chilena.csv` | Origen de cada imagen. |
+| `app/` | App Streamlit "Pebre" (copia de github.com/gustavoespi27/comida-chilena-app) con el MobileNetV2 en ONNX y detección de fotos ajenas al dataset. Ver `app/README.md`. |
+| `scripts/preparar_deteccion_ood.py` | Agrega al ONNX la salida `caracteristicas`, calcula la referencia kNN, los umbrales, las miniaturas y los ejemplos de `app/`. Requiere `pip install onnx`. |
 
 **Importante:** los notebooks se generan con `python scripts/generar_notebooks.py`. Si se edita un `.ipynb` a mano y luego se vuelve a ejecutar el generador, esos cambios se pierden. Para un cambio permanente, edite el generador o los archivos de `scripts/respuestas/`. Para un cambio puntual en Colab, editar el notebook directamente está bien.
 
