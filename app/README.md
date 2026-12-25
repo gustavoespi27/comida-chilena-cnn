@@ -21,6 +21,7 @@ https://github.com/gustavoespi27/comida-chilena-cnn
 - Las 3 probabilidades más altas, una descripción y un dato del plato.
 - Un medidor de cuánto se parece la foto a las del entrenamiento.
 - La foto de entrenamiento más parecida, para entender por qué decidió así.
+- Acepta JPG, JFIF, PNG, WEBP, BMP, GIF, TIFF y HEIC (fotos de iPhone).
 - Tres formas de entregar la foto: subirla, sacarla con la cámara o elegir un ejemplo
   de validación (fotos que el modelo no vio al entrenar).
 
@@ -37,6 +38,12 @@ de entrenamiento más parecida (**kNN con k = 1, similitud coseno**).
 | entre ese umbral y el del 85 % (≈ 69 %), o confianza softmax < 60 % | dudoso |
 | sobre ≈ 69 % y confianza ≥ 60 % | seguro |
 
+**Rescate:** si el parecido queda bajo ≈ 65 % pero es de al menos 60 %, la confianza softmax
+es ≥ 80 % y la foto de entrenamiento más parecida es del mismo plato que predice el
+softmax, la foto se marca como **dudosa** en vez de rechazarse. Esto evita descartar platos
+reales hechos en casa (por ejemplo, sopaipillas nortinas). En validación, las 11 fotos reales
+que se rechazaban estaban bien clasificadas; el rescate recupera 6 de ellas sin errores.
+
 Evaluación con 96 fotos que no son comida y 96 de otras comidas (pizza, sushi, ramen,
 hamburguesa, etc., de Wikimedia Commons):
 
@@ -47,7 +54,8 @@ hamburguesa, etc., de Wikimedia Commons):
 | Validación (platos reales) | 5 % por diseño | | |
 
 Se compararon también k = 5, 10 y 20, Mahalanobis, energía, confianza softmax y las
-características del MobileNetV2 sin *fine-tuning*: ninguno superó al vecino más cercano.
+características del MobileNetV2 sin *fine-tuning*. El vecino más cercano tuvo el mejor AUC (0,94);
+algunas variantes rechazaron más comidas ajenas (hasta 69 %), una diferencia chica con 96 fotos.
 Las comidas parecidas (una hamburguesa frente a un chacarero) son el caso difícil, porque
 el *fine-tuning* enseñó a la red a fijarse solo en lo que distingue a los 8 platos.
 

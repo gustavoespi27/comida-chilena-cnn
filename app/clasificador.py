@@ -12,6 +12,14 @@ CLASES_ESPERADAS = ["cazuela", "chacarero", "completo", "empanada", "humitas",
                     "mote_con_huesillo", "pastel_de_choclo", "sopaipilla"]
 CONFIANZA_MINIMA = 0.60
 
+# Rescate de fotos reales con poco parecido (p. ej. sopaipillas caseras o nortinas).
+# Si la similitud queda bajo el umbral de rechazo pero las dos señales coinciden
+# (el softmax está muy seguro y la foto de entrenamiento más parecida es del mismo plato),
+# la foto pasa a "dudosa" en vez de "ajena". En validación rescata 6 de las 11 fotos
+# reales que se rechazaban, todas bien clasificadas.
+SIMILITUD_RESCATE = 0.60
+CONFIANZA_RESCATE = 0.80
+
 
 @dataclass
 class Resultado:
@@ -22,6 +30,7 @@ class Resultado:
     similitud: float         # coseno con la foto de entrenamiento más parecida (0 a 1)
     vecino: str              # "clase/archivo.jpg" de esa foto
     clase_vecino: int
+    rescatada: bool = False  # bajo el umbral de rechazo, pero salvada por la regla de rescate
 
 
 class Clasificador:
@@ -70,11 +79,16 @@ class Clasificador:
         indice = int(np.argmax(probs))
         confianza = float(probs[indice])
 
-        if similitud < self.sim_rechazo:
+        clase_vecino = int(self.etiquetas[j])
+        rescatable = (similitud >= SIMILITUD_RESCATE and confianza >= CONFIANZA_RESCATE
+                      and clase_vecino == indice)
+
+        if similitud < self.sim_rechazo and not rescatable:
             estado = "ajena"
         elif similitud < self.sim_segura or confianza < CONFIANZA_MINIMA:
             estado = "dudosa"
         else:
             estado = "segura"
+        rescatada = similitud < self.sim_rechazo and rescatable
         return Resultado(estado, indice, confianza, probs, similitud,
-                         self.archivos[j], int(self.etiquetas[j]))
+                         self.archivos[j], clase_vecino, rescatada)

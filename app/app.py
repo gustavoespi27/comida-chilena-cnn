@@ -6,8 +6,19 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, UnidentifiedImageError
 
-from clasificador import CONFIANZA_MINIMA, BASE_DIR, Clasificador
+from clasificador import (BASE_DIR, CONFIANZA_MINIMA, CONFIANZA_RESCATE, SIMILITUD_RESCATE,
+                          Clasificador)
 from platos import PLATOS
+
+try:  # Fotos HEIC/HEIF de iPhone
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+
+# Cualquier formato que Pillow sepa abrir (JFIF es JPG con otra extensión).
+FORMATOS = ["jpg", "jpeg", "jfif", "jpe", "pjpeg", "pjp", "png", "webp", "bmp",
+            "gif", "tif", "tiff", "heic", "heif"]
 
 st.set_page_config(page_title="Pebre · catador de comida chilena", page_icon="🌶️",
                    layout="wide", initial_sidebar_state="auto")
@@ -59,13 +70,18 @@ h1, h2, h3, .pebre-titulo { font-family: 'Fraunces', Georgia, serif !important; 
 """)
 
 
+# Subir VERSION_MODELO cada vez que cambie clasificador.py: invalida la caché de Streamlit,
+# que si no sigue usando el objeto creado con el código anterior.
+VERSION_MODELO = 3
+
+
 @st.cache_resource
-def cargar_clasificador():
+def cargar_clasificador(version):
     return Clasificador()
 
 
 try:
-    modelo = cargar_clasificador()
+    modelo = cargar_clasificador(VERSION_MODELO)
 except Exception as exc:
     st.error(f"No se pudo cargar el modelo o sus archivos: {exc}")
     st.stop()
@@ -110,23 +126,33 @@ def barras(probabilidades, cuantas=3):
     st.html(filas)
 
 
-def medidor(similitud):
+def medidor(r):
     # La escala parte en 40 %: bajo eso casi nada se parece y la zona de duda se vería muy angosta.
     minimo = 0.40
 
     def pos(s):
         return min(max((s - minimo) / (1 - minimo), 0), 1) * 100
 
-    rechazo, segura, valor = pos(modelo.sim_rechazo), pos(modelo.sim_segura), pos(similitud)
+    rescate, rechazo = pos(SIMILITUD_RESCATE), pos(modelo.sim_rechazo)
+    segura, valor = pos(modelo.sim_segura), pos(r.similitud)
+    # Zona de rescate (60 % al umbral de rechazo), en naranja suave dentro del mismo degradado:
+    # ahí la foto solo se acepta como dudosa si el modelo está muy seguro y la foto más
+    # parecida es del mismo plato.
     st.html(f"""
     <div class="medidor" style="background: linear-gradient(90deg,
-        #F4B6B6 0%, #F4B6B6 {rechazo:.1f}%, #FFE19A {rechazo:.1f}%, #FFE19A {segura:.1f}%,
-        #B9DFB0 {segura:.1f}%, #B9DFB0 100%);">
+        #F4B6B6 0%, #F4B6B6 {rescate:.1f}%, #F8CC9C {rescate:.1f}%, #F8CC9C {rechazo:.1f}%,
+        #FFE19A {rechazo:.1f}%, #FFE19A {segura:.1f}%, #B9DFB0 {segura:.1f}%, #B9DFB0 100%);">
       <span class="marca" style="left: calc({valor:.1f}% - 2px)"></span>
     </div>
     <div class="medidor-leyenda"><span>❌ no la conozco (bajo {modelo.sim_rechazo:.0%})</span>
       <span>🤔 dudo</span><span>✅ la conozco (sobre {modelo.sim_segura:.0%})</span></div>
     """)
+    # Se calcula aquí (no con r.rescatada) para no depender de la versión cacheada del clasificador.
+    rescatada = r.estado != "ajena" and r.similitud < modelo.sim_rechazo
+    if rescatada:
+        st.caption(f"🟧 Zona naranja ({SIMILITUD_RESCATE:.0%} a {modelo.sim_rechazo:.0%}): por parecido "
+                   f"la descartaría, pero estoy {r.confianza:.0%} seguro y la foto más parecida "
+                   f"también es {ficha(r.indice)['nombre'].lower()}, así que la doy como dudosa.")
 
 
 def veredicto(r):
@@ -174,14 +200,14 @@ origen = st.segmented_control("¿De dónde viene la foto?",
                               default="📁 Subir foto")
 imagen = None
 if origen == "📁 Subir foto":
-    archivo = st.file_uploader("Foto PNG o JPG", type=["png", "jpg", "jpeg"],
+    archivo = st.file_uploader("Foto del plato (JPG, PNG, JFIF, WEBP, HEIC…)", type=FORMATOS,
                                help="En el celular, este botón también deja sacar la foto con la cámara trasera.")
     if archivo is not None:
         try:
             imagen = Image.open(archivo)
             imagen.load()
         except (UnidentifiedImageError, OSError, ValueError):
-            st.error("Eso no es una imagen que pueda abrir. Prueba con un JPG o PNG.")
+            st.error("Eso no es una imagen que pueda abrir. Prueba con un JPG, PNG o WEBP.")
 elif origen == "📷 Cámara":
     foto = st.camera_input("Saca una foto al plato")
     if foto is not None:
@@ -218,7 +244,7 @@ with col_resultado:
         st.caption(f"**{p['nombre']}:** {p['descripcion']} {p['dato']}")
 
     st.markdown("**¿Se parece a lo que conozco?**")
-    medidor(resultado.similitud)
+    medidor(resultado)
     st.caption(f"Parecido con la foto de entrenamiento más cercana: {resultado.similitud:.0%}.")
 
 EXPLICACION = (
@@ -230,7 +256,10 @@ EXPLICACION = (
     "como un kNN con k = 1). Si ni la más parecida se acerca, la foto no es de mi dataset.\n\n"
     f"Los límites salen de las 214 fotos de validación: el {modelo.ood['cobertura_validacion']:.0%} "
     f"de ellas supera el {modelo.sim_rechazo:.0%} de parecido, y el "
-    f"{modelo.ood['cobertura_segura']:.0%} supera el {modelo.sim_segura:.0%}.")
+    f"{modelo.ood['cobertura_segura']:.0%} supera el {modelo.sim_segura:.0%}. "
+    f"Si una foto queda bajo el límite pero estoy al menos {CONFIANZA_RESCATE:.0%} seguro y la foto "
+    f"más parecida es del mismo plato (con al menos {SIMILITUD_RESCATE:.0%} de parecido), "
+    "la doy como dudosa en vez de descartarla: así no rechazo platos caseros reales.")
 
 if resultado.estado == "ajena":
     # Sin pistas de plato: si no la conoce, no sugiere ninguno.
