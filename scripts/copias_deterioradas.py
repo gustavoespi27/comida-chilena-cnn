@@ -61,8 +61,12 @@ def una(ruta):
 
 def main():
     motor = Motor().eval().cuda()
-    rutas = [r for r, _, t in fotos() if t != "wikimedia"]
     claves, partes = [], []
+    if SALIDA.exists():  # solo se calculan las fotos nuevas
+        z = np.load(SALIDA)
+        claves, partes = z["rutas"].tolist(), [z["f"]]
+    hechas = set(claves)
+    rutas = [r for r, _, t in fotos() if t != "wikimedia" and r.relative_to(RAIZ).as_posix() not in hechas]
     with ThreadPoolExecutor(10) as ex, torch.inference_mode():
         for k in range(0, len(rutas), 200):
             lote = list(ex.map(una, rutas[k:k + 200]))

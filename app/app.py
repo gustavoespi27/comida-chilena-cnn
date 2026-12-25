@@ -7,7 +7,7 @@ import streamlit as st
 from PIL import Image, UnidentifiedImageError
 
 from clasificador import BASE_DIR, Clasificador
-from platos import PLATOS
+from platos import FAMILIAS, PLATOS
 
 try:  # Fotos HEIC/HEIF de iPhone
     from pillow_heif import register_heif_opener
@@ -34,7 +34,7 @@ h1, h2, h3, .pebre-titulo { font-family: 'Fraunces', Georgia, serif !important; 
 .veredicto .grande { font-family: 'Fraunces', Georgia, serif; font-size: 2rem; font-weight: 800; line-height: 1.1; }
 .veredicto .frase { font-size: 1.1rem; margin-top: .35rem; }
 .v-segura { background: #E8F4E4; border-left: 8px solid #2E7D32; }
-.v-dudosa { background: #FFF3D6; border-left: 8px solid #E0A200; }
+.v-dudosa, .v-familia { background: #FFF3D6; border-left: 8px solid #E0A200; }
 .v-ajena  { background: #FDE5E5; border-left: 8px solid #C8102E; }
 .barra { display: flex; align-items: center; gap: .6rem; margin: .25rem 0; }
 .barra .nom { width: 9.5rem; font-size: .95rem; }
@@ -72,7 +72,7 @@ h1, h2, h3, .pebre-titulo { font-family: 'Fraunces', Georgia, serif !important; 
 
 # Subir VERSION_MODELO cada vez que cambie clasificador.py: invalida la caché de Streamlit,
 # que si no sigue usando el objeto creado con el código anterior.
-VERSION_MODELO = 4
+VERSION_MODELO = 5
 
 
 @st.cache_resource
@@ -161,6 +161,11 @@ def veredicto(r):
     if r.estado == "ajena":
         titulo = "Esto no es de mi recetario"
         frase = (f"Esta foto no corresponde a mi dataset: no es ninguno de los {len(clases)} platos que conozco.")
+    elif r.estado == "familia":
+        familia = FAMILIAS[r.familia]
+        titulo = f"{familia['emoji']} {escape(familia['titulo'])}"
+        frase = (f"De eso estoy seguro, pero no del tipo. Me inclino por {escape(plato['nombre'].lower())}. "
+                 f"{escape(familia['pista'])}")
     elif r.estado == "dudosa":
         titulo = f"¿{plato['emoji']} {escape(plato['nombre'])}?"
         frase = f"Diría que es {escape(plato['nombre'].lower())}, pero no estoy seguro. Tómalo con pinzas."
@@ -190,7 +195,8 @@ with st.sidebar:
     st.caption(f"SigLIP 2 (Google, licencia Apache 2.0) con un clasificador propio. En "
                f"{prueba['platos']} fotos de prueba que no vio al entrenar acertó el plato en "
                f"{prueba['accuracy']:.1%}, y rechazó {prueba['ajenas_rechazadas']:.1%} de "
-               f"{prueba['ajenas']} fotos ajenas.")
+               f"{prueba['ajenas']} fotos ajenas. En los completos y sánguches acertó el tipo exacto en "
+               f"{prueba['tipos_accuracy']:.0%} de {prueba['tipos']} fotos.")
 
 # ---------- Encabezado ----------
 st.html(f"""<div class="pebre-hero"><h1>🌶️ Pebre, catador de comida chilena</h1>
@@ -235,8 +241,10 @@ with col_resultado:
     if resultado.estado != "ajena":
         st.markdown("**Lo que creo, en probabilidades**")
         barras(resultado.probabilidades)
-        if resultado.estado == "dudosa":
-            st.caption(f"Mi plato favorito no llega al {modelo.umbrales['segura']:.0%}: estoy dividido.")
+        if resultado.estado == "familia":
+            st.caption("Los tipos se parecen mucho: solo cambia el relleno, y en esta foto no lo veo claro.")
+        elif resultado.estado == "dudosa":
+            st.caption("Ningún plato me convence lo suficiente: estoy dividido.")
         p = ficha(resultado.indice)
         st.caption(f"**{p['nombre']}:** {p['descripcion']} {p['dato']}")
 
@@ -249,7 +257,9 @@ EXPLICACION = (
     "una opción más: *no es de mi menú*. Esa opción la aprendí viendo pizzas, hamburguesas, sushi, "
     "perros, calles y muchas otras cosas.\n\n"
     f"Si *no es de mi menú* llega al {modelo.umbrales['ajena']:.0%}, descarto la foto. Si no, y mi plato "
-    f"favorito pasa el {modelo.umbrales['segura']:.0%}, respondo seguro; si no lo pasa, digo que dudo.")
+    f"favorito pasa el {modelo.umbrales['segura']:.0%}, respondo seguro; si no lo pasa, digo que dudo. "
+    f"A los completos y sánguches, que se parecen entre sí, les pido {modelo.umbrales['segura_tipo']:.0%}. Si sé que "
+    "es un completo pero no de qué tipo, digo justo eso.")
 
 if resultado.estado == "ajena":
     # Sin pistas de plato: si no la conoce, no sugiere ninguno.

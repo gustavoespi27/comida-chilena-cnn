@@ -47,10 +47,11 @@ Carpeta `dataset_comida_chilena/`, una subcarpeta por clase, archivos `<clase>_0
 | `scripts/busqueda_gpu.py`, `exportar_split_nb05.py`, `probar_transfer_learning.py` | Pruebas de hiperparámetros y de Transfer Learning en GPU (ver sección 6). |
 | `scripts/descargar_dataset.py`, `limpiar_y_revisar.py`, `aplicar_revision.py`, `renumerar.py` | Construcción del dataset (ya se ejecutaron; no hace falta repetirlos). |
 | `fuentes_dataset_comida_chilena.csv` | Origen de cada imagen. |
-| `app/` | App Streamlit "Pebre" (se publica desde github.com/gustavoespi27/comida-chilena-app): SigLIP 2 en ONNX + clasificador propio de 34 platos. Ver `app/README.md`. |
+| `app/` | App Streamlit "Pebre" (se publica desde github.com/gustavoespi27/comida-chilena-app): SigLIP 2 en ONNX + clasificador propio de 41 platos. Ver `app/README.md`. |
 | `scripts/exportar_siglip2.py` | Exporta el motor a `app/motor_siglip2.onnx` (una sola vez). |
 | `scripts/descargar_platos_nuevos.py`, `descartes_platos_nuevos.json` | Fotos de los 26 platos nuevos y de comidas ajenas en `dataset_ampliado/` (no se publica), y las descartadas a mano. |
 | `scripts/copias_deterioradas.py`, `caracteristicas.py`, `entrenar_motor.py` | Entrenamiento del clasificador. **Para agregar un plato:** sumarlo al descargador, revisar las fotos a mano, anotar descartes, agregar su ficha en `app/platos.py` y ejecutar `copias_deterioradas.py` y luego `entrenar_motor.py`. |
+| `scripts/etiquetas_sandwiches.json` | Tipo de cada foto de completo y sánguche, puesto a mano. Lo que no está ahí no se usa. Para sumar fotos: agregarlas aquí con su clase (`completo_?` si no se distingue el tipo). |
 | `scripts/probar_motor.py`, `comparar_motores.py`, `tests/` | Pruebas de solidez, comparación de motores y pruebas de la app (`python -m pytest tests -q`). |
 | `motor_anterior/` | MobileNetV2 de la v1 (8 platos), la que se entregó en el curso. |
 

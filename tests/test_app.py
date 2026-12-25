@@ -10,8 +10,8 @@ from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).resolve().parent.parent / "app"
 sys.path.insert(0, str(APP))
-from clasificador import Clasificador, preparar  # noqa: E402
-from platos import PLATOS  # noqa: E402
+from clasificador import FAMILIAS, Clasificador, preparar  # noqa: E402
+from platos import FAMILIAS as TEXTOS_FAMILIA, PLATOS  # noqa: E402
 
 EJEMPLOS = sorted((APP / "ejemplos").glob("*.jpg"))
 
@@ -31,6 +31,38 @@ def test_cada_plato_tiene_ficha(modelo):
 def test_reconoce_los_ejemplos(modelo, ruta):
     r = modelo.analizar(Image.open(ruta))
     assert (modelo.clases[r.indice], r.estado) == (ruta.stem, "segura")
+
+
+def test_cada_familia_tiene_textos_y_platos(modelo):
+    assert set(FAMILIAS) == set(TEXTOS_FAMILIA)
+    platos = [c for f in FAMILIAS.values() for c in f]
+    assert len(platos) == len(set(platos)) and set(platos) <= set(modelo.clases)
+
+
+@pytest.mark.parametrize("familia", FAMILIAS)
+def test_responde_la_familia_si_no_distingue_el_tipo(modelo, familia):
+    """Justo a medio camino entre dos tipos: debe decir la familia, no adivinar uno."""
+    a, b = (modelo.clases.index(c) for c in FAMILIAS[familia][:2])
+    z = np.full(len(modelo.clases) + 1, -20.0)
+    z[[a, b]] = 5
+    f = np.linalg.lstsq(modelo.pesos.astype(float), z - modelo.sesgo, rcond=1e-4)[0]
+    r = modelo.decidir(f.astype(np.float32))
+    assert (r.estado, r.familia) == ("familia", familia)
+
+
+def test_la_regla_de_la_app_es_la_del_entrenamiento(modelo):
+    """decidir() de la app y decidir() del entrenamiento deben dar lo mismo en las mismas fotos."""
+    sys.path.insert(0, str(APP.parent / "scripts"))
+    import entrenar_motor as E
+    n = len(modelo.clases)
+    E.PERMITIDAS[:] = [[i] for i in range(n + 1)] + [[modelo.clases.index(c) for c in v] for v in FAMILIAS.values()]
+    rng = np.random.default_rng(0)
+    f = modelo.referencia[rng.choice(len(modelo.referencia), 400, replace=False)] + rng.normal(0, .02, (400, 768))
+    f = f.astype(np.float32)
+    rs = [modelo.decidir(x) for x in f]
+    p = np.stack([np.append(r.probabilidades, r.ajena) for r in rs])
+    assert [r.estado for r in rs] == E.decidir(p, modelo.umbrales).tolist()
+    assert len({r.estado for r in rs}) >= 3
 
 
 def test_las_probabilidades_suman_uno(modelo):
@@ -104,6 +136,20 @@ def test_foto_ajena_no_sugiere_plato():
     assert not at.exception
     textos = " ".join(str(h.proto) for h in at.get("html"))
     assert "Esto no es de mi recetario" in textos and "Lo que creo" not in " ".join(m.value for m in at.markdown)
+
+
+@pytest.mark.parametrize("familia", FAMILIAS)
+def test_pantalla_de_familia(monkeypatch, familia):
+    original = Clasificador.decidir
+
+    def decidir(self, f):
+        r = original(self, f)
+        r.estado, r.familia = "familia", familia
+        return r
+    monkeypatch.setattr(Clasificador, "decidir", decidir)
+    at = subir(EJEMPLOS[0].read_bytes(), "foto.jpg")
+    assert not at.exception and not at.error
+    assert TEXTOS_FAMILIA[familia]["titulo"] in " ".join(str(h.proto) for h in at.get("html"))
 
 
 @pytest.mark.parametrize("contenido", [b"", b"no soy una foto", EJEMPLOS[0].read_bytes()[:3000]],

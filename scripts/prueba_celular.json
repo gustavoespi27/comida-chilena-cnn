@@ -1,72 +1,72 @@
 {
   "original": {
-    "accuracy": 0.977,
-    "top3": 1.0,
-    "platos_segura": 0.915,
-    "platos_rechazados": 0.038,
-    "segura_y_equivocada": 0.0
+    "accuracy": 0.931,
+    "top3": 0.985,
+    "platos_segura": 0.862,
+    "platos_rechazados": 0.023,
+    "segura_y_equivocada": 0.023
   },
   "oscura": {
-    "accuracy": 0.969,
-    "top3": 1.0,
-    "platos_segura": 0.9,
-    "platos_rechazados": 0.038,
-    "segura_y_equivocada": 0.008
+    "accuracy": 0.915,
+    "top3": 0.985,
+    "platos_segura": 0.862,
+    "platos_rechazados": 0.015,
+    "segura_y_equivocada": 0.023
   },
   "sobreexpuesta": {
-    "accuracy": 0.985,
-    "top3": 0.992,
-    "platos_segura": 0.892,
-    "platos_rechazados": 0.015,
-    "segura_y_equivocada": 0.0
+    "accuracy": 0.9,
+    "top3": 0.969,
+    "platos_segura": 0.808,
+    "platos_rechazados": 0.038,
+    "segura_y_equivocada": 0.038
   },
   "movida": {
-    "accuracy": 0.885,
-    "top3": 0.992,
-    "platos_segura": 0.615,
-    "platos_rechazados": 0.069,
-    "segura_y_equivocada": 0.008
+    "accuracy": 0.792,
+    "top3": 0.938,
+    "platos_segura": 0.562,
+    "platos_rechazados": 0.062,
+    "segura_y_equivocada": 0.015
   },
   "girada 25°": {
-    "accuracy": 0.977,
-    "top3": 1.0,
-    "platos_segura": 0.923,
-    "platos_rechazados": 0.031,
-    "segura_y_equivocada": 0.0
+    "accuracy": 0.915,
+    "top3": 0.985,
+    "platos_segura": 0.877,
+    "platos_rechazados": 0.008,
+    "segura_y_equivocada": 0.015
   },
   "girada 90°": {
-    "accuracy": 0.962,
-    "top3": 1.0,
-    "platos_segura": 0.9,
-    "platos_rechazados": 0.054,
+    "accuracy": 0.931,
+    "top3": 0.985,
+    "platos_segura": 0.823,
+    "platos_rechazados": 0.023,
     "segura_y_equivocada": 0.008
   },
   "muy de cerca": {
-    "accuracy": 0.954,
-    "top3": 0.992,
-    "platos_segura": 0.908,
-    "platos_rechazados": 0.069,
+    "accuracy": 0.946,
+    "top3": 0.985,
+    "platos_segura": 0.885,
+    "platos_rechazados": 0.008,
     "segura_y_equivocada": 0.008
   },
   "de lejos": {
-    "accuracy": 0.962,
-    "top3": 1.0,
-    "platos_segura": 0.877,
-    "platos_rechazados": 0.031,
-    "segura_y_equivocada": 0.0
+    "accuracy": 0.892,
+    "top3": 0.977,
+    "platos_segura": 0.777,
+    "platos_rechazados": 0.038,
+    "segura_y_equivocada": 0.023
   },
   "luz cálida": {
-    "accuracy": 0.977,
-    "top3": 1.0,
-    "platos_segura": 0.9,
-    "platos_rechazados": 0.031,
-    "segura_y_equivocada": 0.0
+    "accuracy": 0.923,
+    "top3": 0.985,
+    "platos_segura": 0.846,
+    "platos_rechazados": 0.008,
+    "segura_y_equivocada": 0.023
   },
   "comprimida y chica": {
-    "accuracy": 0.923,
-    "top3": 0.992,
-    "platos_segura": 0.862,
-    "platos_rechazados": 0.023,
+    "accuracy": 0.854,
+    "top3": 0.969,
+    "platos_segura": 0.723,
+    "platos_rechazados": 0.038,
     "segura_y_equivocada": 0.023
   }
 }

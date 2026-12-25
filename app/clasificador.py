@@ -14,11 +14,18 @@ from PIL import Image, ImageOps
 
 BASE_DIR = Path(__file__).resolve().parent
 LADO = 224
+# Platos que se diferencian solo por el relleno. Si la app está segura de la familia pero no
+# del tipo, responde la familia en vez de adivinar.
+FAMILIAS = {
+    "completo": ["as", "completo_dinamico", "completo_italiano", "completo_tradicional"],
+    "sanguche": ["barros_jarpa", "barros_luco", "chacarero", "churrasco", "churrasco_a_lo_pobre",
+                 "churrasco_italiano", "lomito"],
+}
 
 
 @dataclass
 class Resultado:
-    estado: str              # "segura", "dudosa" o "ajena"
+    estado: str              # "segura", "familia", "dudosa" o "ajena"
     indice: int              # plato con mayor probabilidad
     confianza: float         # probabilidad de ese plato
     probabilidades: np.ndarray  # una por plato; suman 1 menos la probabilidad de ser ajena
@@ -26,6 +33,7 @@ class Resultado:
     similitud: float         # coseno con la foto de entrenamiento más parecida
     vecino: str              # "clase/archivo.jpg" de esa foto
     clase_vecino: int
+    familia: str = ""        # familia más probable, si el estado es "familia"
 
 
 def preparar(imagen):
@@ -45,6 +53,7 @@ class Clasificador:
         self.clases = json.loads((base / "class_names.json").read_text(encoding="utf-8"))
         self.info = json.loads((base / "evaluacion.json").read_text(encoding="utf-8"))
         self.umbrales = self.info["umbrales"]
+        self.familias = {f: [self.clases.index(c) for c in cs] for f, cs in FAMILIAS.items()}
 
         opciones = ort.SessionOptions()
         opciones.enable_cpu_mem_arena = False  # menos memoria, para servidores chicos
@@ -70,13 +79,18 @@ class Clasificador:
         platos, ajena = p[:-1], float(p[-1])
         indice = int(platos.argmax())
         confianza = float(platos[indice])
+        familia = ""
+        en_familia = any(indice in i for i in self.familias.values())
+        por_familia = {f: float(platos[i].sum()) for f, i in self.familias.items()}
         if ajena >= self.umbrales["ajena"]:
             estado = "ajena"
-        elif confianza >= self.umbrales["segura"]:
+        elif confianza >= self.umbrales["segura_tipo" if en_familia else "segura"]:
             estado = "segura"
+        elif max(por_familia.values()) >= self.umbrales["segura"]:
+            estado, familia = "familia", max(por_familia, key=por_familia.get)
         else:
             estado = "dudosa"
         similitudes = self.referencia @ f
         j = int(similitudes.argmax())
         return Resultado(estado, indice, confianza, platos, ajena, float(similitudes[j]),
-                         self.archivos[j], int(self.etiquetas[j]))
+                         self.archivos[j], int(self.etiquetas[j]), familia)

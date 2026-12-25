@@ -51,6 +51,29 @@ PLATOS = {
     "terremoto": ["terremoto trago chileno", "terremoto trago pipeño helado de piña", "terremoto chileno la piojera", "chilean terremoto drink"],
     "tomatican": ["tomatican chileno", "tomatican receta chile", "tomatican con choclo", "tomatican con huevo carne chile"],
 }
+# Sánguches: el nombre de la búsqueda no es confiable (un "dinámico" suele salir como "completo").
+# Se bajan a dataset_ampliado/sandwiches/<busqueda>/ y se etiquetan a mano mirando los ingredientes.
+SANDWICHES = {
+    "completo_italiano": ["completo italiano chileno", "completo italiano palta tomate mayonesa", "hot dog italiano chile palta", "completos italianos caseros"],
+    "completo_dinamico": ["completo dinamico chileno", "dinamico completo palta chucrut salsa americana tomate mayo", "hot dog dinamico chile", "completo dinamico"],
+    "completo_tradicional": ["completo chileno chucrut tomate mayonesa", "completo tradicional chucrut salsa americana", "completo aleman chucrut chile", "hot dog completo chucrut mayonesa chile"],
+    "as": ["as italiano sandwich chileno", "sandwich as carne picada pan de completo", "as italiano churrasco pan de completo", "as completo carne chile fuente de soda", "ass italiano sanguche chileno", "as de vacuno italiano palta tomate mayo"],
+    "churrasco_italiano": ["churrasco italiano chileno", "churrasco italiano palta tomate mayonesa pan frica", "sandwich churrasco italiano marraqueta", "churrasco palta tomate mayo chile"],
+    "churrasco_otros": ["churrasco a lo pobre sandwich chileno", "churrasco dinamico sandwich chile", "churrasco completo chucrut sandwich chile", "churrasco tomate mayo sandwich chile"],
+    "chacarero_extra": ["sandwich chacarero porotos verdes aji verde", "churrasco chacarero chileno", "chacarero sanguche chileno tomate porotos verdes"],
+    "lomito_extra": ["lomito italiano chileno pan frica", "lomito palta sandwich fuente de soda chile", "lomito completo chucrut chileno", "sandwich de lomito de cerdo chileno"],
+    "barros_jarpa": ["barros jarpa sandwich", "barros jarpa chileno jamon queso", "sanguche barros jarpa"],
+    "as_2": ["as italiano", "as italiano domino", "as completo chileno carne", "as dinamico carne", "sandwich ass chileno", "ass italiano carne completo", "as de lomo italiano", "as de churrasco italiano",
+             "as fuente de soda chile", "completo as carne picada", "que es un as sandwich chile", "as luco sandwich", "as queso carne completo", "as gigante italiano carne", "as de filete italiano", "as mechada italiano pan hot dog",
+             "hot dog bun chopped steak avocado tomato mayo chile", "as de pollo italiano completo", "pan de completo con carne palta tomate mayonesa", "churrasco en pan de completo"],
+    "completo_dinamico_2": ["dinamico hot dog chileno", "dinamico completo chileno salsa americana", "completo dinamico domino", "completo dinamico doggis", "completo palta chucrut", "completo aleman palta chucrut",
+                            "completo con todo chile", "chilean hot dog sauerkraut avocado tomato mayonnaise", "chilean completo sauerkraut avocado", "completo dinamico receta", "completo dinamico salsa verde", "dinamicos completos", "dinamico as completo italiano diferencias"],
+    "completo_tradicional_2": ["completo completo domino chile", "completo salsa americana tomate mayonesa", "completo chucrut tomate mayo vienesa", "completo tradicional chileno receta", "completo clasico chileno chucrut",
+                               "chilean hot dog sauerkraut tomato mayo", "completo tomate mayo chile", "completo doggis", "completo chileno sin palta", "completo tomate chucrut mayonesa receta", "vienesa completa chile"],
+    "churrasco_a_lo_pobre": ["churrasco a lo pobre sandwich", "sandwich a lo pobre huevo cebolla chile", "lomito a lo pobre sandwich", "churrasco a lo pobre pan huevo frito papas", "sanguche a lo pobre chile", "churrasco pobre pan frica"],
+    "churrasco_2": ["churrasco palta sandwich chile", "churrasco tomate mayonesa pan frica", "churrasco dinamico pan", "churrasco completo pan frica chucrut", "churrasco queso palta", "churrasco fuente de soda chile", "churrasco marraqueta italiano chile", "churrasco italiano domino"],
+    "barros_luco_extra": ["churrasco queso barros luco", "barros luco pan frica carne queso fundido", "barros luco marraqueta"],
+}
 AJENAS = {t.replace(" ", "_"): [t] for t in [
     "hamburguesa", "cheeseburger", "new york hot dog mustard", "corn dog", "pizza", "calzone pizza", "sushi", "ramen",
     "pho soup", "tacos mexicanos", "burrito", "quesadilla", "tamales mexicanos", "arepa venezolana", "pupusas",
@@ -88,7 +111,7 @@ def clase(tipo, nombre, consultas, objetivo):
     for c in consultas:
         for intento in range(4):
             try:
-                for r in DDGS().images(c, max_results=100):
+                for r in DDGS().images(c, region="cl-es", max_results=100):
                     urls.setdefault(r["image"], r.get("url", ""))
                 break
             except Exception:
@@ -114,6 +137,7 @@ def clase(tipo, nombre, consultas, objetivo):
 if __name__ == "__main__":
     pedidas = set(sys.argv[1:])
     tareas = [("platos", n, q, POR_PLATO) for n, q in PLATOS.items()] + \
+             [("sandwiches", n, q, 300) for n, q in SANDWICHES.items()] + \
              [("ajenas", n, q, POR_AJENA) for n, q in AJENAS.items()]
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(5) as ex:
         list(ex.map(lambda t: clase(*t), [t for t in tareas if not pedidas or t[1] in pedidas]))

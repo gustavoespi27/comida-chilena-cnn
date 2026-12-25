@@ -1,9 +1,9 @@
 # Pebre, catador de comida chilena
 
-Aplicación web con **Streamlit** y **ONNX Runtime** que reconoce fotos de **34 comidas y tragos
+Aplicación web con **Streamlit** y **ONNX Runtime** que reconoce fotos de **41 comidas y tragos
 típicos chilenos**. Si la foto no es de ninguno, lo dice en vez de inventar un plato.
 
-Platos: alfajores, anticuchos, arrollado huaso, barros luco, caldillo de congrio, calzones rotos, carbonada, cazuela, ceviche, chacarero, charquicán, choripán, chorrillana, completo, curanto, empanada, empanada de queso, humitas, kuchen, leche asada, lomito, machas a la parmesana, milcao, mote con huesillo, paila marina, pastel de choclo, pastel de jaiba, pebre, pisco sour, porotos con riendas, porotos granados, sopaipilla, terremoto, tomaticán.
+Platos: alfajores, anticuchos, arrollado huaso, as, barros jarpa, barros luco, caldillo de congrio, calzones rotos, carbonada, cazuela, ceviche, chacarero, charquicán, choripán, chorrillana, churrasco (otras combinaciones), churrasco a lo pobre, churrasco italiano, completo dinámico, completo italiano, completo tradicional, curanto, empanada, empanada de queso, humitas, kuchen, leche asada, lomito, machas a la parmesana, milcao, mote con huesillo, paila marina, pastel de choclo, pastel de jaiba, pebre, pisco sour, porotos con riendas, porotos granados, sopaipilla, terremoto, tomaticán.
 
 Nació como proyecto del curso *Machine Learning 2026* (INACAP), con una MobileNetV2 y 8 platos.
 Notebooks y dataset original: https://github.com/gustavoespi27/comida-chilena-cnn
@@ -12,36 +12,59 @@ Notebooks y dataset original: https://github.com/gustavoespi27/comida-chilena-cn
 
 1. **SigLIP 2** (`google/siglip2-base-patch16-224`, Google, licencia Apache 2.0) resume la foto en
    768 números. No se reentrena; sus pesos van comprimidos a 8 bits (coseno 0,9997 con el original).
-2. Un **clasificador lineal propio** reparte el 100 % entre los 34 platos y una clase más, *ajena*,
+2. Un **clasificador lineal propio** reparte el 100 % entre los 41 platos y una clase más, *ajena*,
    entrenada con otras comidas (pizza, sushi, hamburguesas...) y cosas que no son comida.
 
 | Condición | Veredicto |
 |---|---|
 | P(ajena) llega a su umbral | no es del menú (no sugiere ningún plato) |
 | el plato favorito pasa el umbral "segura" | seguro |
+| es un completo/as o un sánguche, pero no está claro el tipo | dice la familia y hacia cuál se inclina |
 | lo demás | dudoso, con las 3 opciones más probables |
 
 Los umbrales están en `evaluacion.json` y salen de validación cruzada: rechazar como máximo 2 % de
-los platos reales, y equivocarse de plato al responder "seguro" en 1 % de las fotos como máximo.
+los platos reales, y equivocarse de plato al responder "seguro" en 1 % de las fotos como máximo
+(2 % en completos y sánguches, que tienen su propio umbral).
+
+### Cómo se separan los sánguches
+
+| Tipo | Pan | Lo que lo define |
+|---|---|---|
+| Completo italiano | de completo | vienesa, tomate, palta y mayo |
+| Completo dinámico | de completo | vienesa, palta y además chucrut o salsa americana |
+| Completo tradicional | de completo | vienesa, tomate, chucrut o americana, sin palta |
+| As | de completo | carne picada en vez de vienesa |
+| Churrasco italiano | redondo o marraqueta | vacuno, tomate, palta y mayo |
+| Chacarero | redondo o marraqueta | porotos verdes, tomate y ají verde |
+| Lomito | redondo | cerdo |
+| Barros Luco / Barros Jarpa | redondo o molde | queso derretido con carne / con jamón |
+| Churrasco a lo pobre | redondo | huevo y cebolla fritos |
+| Churrasco (otras combinaciones) | redondo o marraqueta | vacuno con otro relleno |
+
+Sus fotos se etiquetaron una por una mirando los ingredientes (`scripts/etiquetas_sandwiches.json`),
+porque el nombre con que aparecen en la web no es confiable.
 
 ## Resultados
 
-Se entrenó con 2.683 fotos de platos y 1.883 fotos ajenas. En cada prueba se apartó cerca del
-20 % de las fotos de platos (537) y 582 ajenas, con las fotos casi iguales siempre en el mismo lado
-y con temas ajenos que el clasificador no vio al entrenar. Se repitió con cinco divisiones distintas:
+Se entrenó con 3.072 fotos de platos y 1.966 fotos ajenas. En cada prueba se apartó cerca del 20 %
+de las fotos de platos (615) y 602 ajenas. Las fotos casi iguales o de la misma página web quedan
+siempre en el mismo lado. Se repitió con cinco divisiones distintas:
 
 | Medida | Promedio | Peor | Mejor |
 |---|---|---|---|
-| Acierta el plato | 97,6 % | 96,7 % | 98,3 % |
-| El plato está entre las 3 primeras opciones | 99,9 % | 99,6 % | 100 % |
-| Platos reales rechazados por error | 1,5 % | 3,2 % | 0,2 % |
-| Responde "seguro" y se equivoca de plato | 0,9 % | 1,7 % | 0,4 % |
-| Fotos ajenas rechazadas | 96,6 % | 95,4 % | 99,0 % |
-| Fotos ajenas aceptadas como seguras | 2,6 % | 3,8 % | 0,9 % |
+| Acierta el plato exacto (41 opciones) | 95,2 % | 93,7 % | 96,3 % |
+| El plato está entre las 3 primeras opciones | 99,7 % | 99,4 % | 100 % |
+| Platos reales rechazados por error | 1,8 % | 2,3 % | 1,3 % |
+| Responde "seguro" y se equivoca de plato | 1,1 % | 1,5 % | 0,5 % |
+| Fotos ajenas rechazadas | 96,1 % | 95,2 % | 97,0 % |
+| Fotos ajenas aceptadas como seguras | 2,6 % | 3,2 % | 1,7 % |
+| **Completos y sánguches:** distingue uno del otro | 100 % | 100 % | 100 % |
+| **Completos y sánguches:** acierta el tipo exacto | 90,1 % | 87,3 % | 92,5 % |
+| **Completos y sánguches:** "seguro" y equivocado | 1,6 % | 3,4 % | 0 % |
 
-Con 130 fotos de prueba deterioradas a propósito, el acierto fue 97,7 % sin deteriorar y entre
-92 % y 98,5 % con poca luz, sobreexpuestas, giradas, de cerca, de lejos o muy comprimidas. Lo que más
-le cuesta son las fotos movidas: 88,5 %. El modelo publicado se reentrena con todas las fotos.
+Con 130 fotos de prueba deterioradas a propósito, el acierto fue 93,1 % sin deteriorar, entre 85 % y
+95 % con poca luz, giradas, de cerca, de lejos o muy comprimidas, y 79 % con fotos movidas. El modelo
+publicado se reentrena con todas las fotos.
 
 ## Archivos
 
@@ -50,7 +73,7 @@ le cuesta son las fotos movidas: 88,5 %. El modelo publicado se reentrena con to
 - `motor_siglip2.onnx`: SigLIP 2 comprimido (103 MB). No cambia al agregar platos.
 - `clasificador_platos.npz`: pesos del clasificador y características de las fotos de entrenamiento.
 - `class_names.json`, `evaluacion.json`: platos en orden, umbrales y resultados.
-- `miniaturas/`, `ejemplos/`: fotos del dataset original de 8 platos. Las fotos de los 26 platos
+- `miniaturas/`, `ejemplos/`: fotos del dataset original de 8 platos. Las fotos de los platos
   nuevos no se publican: vienen de la web y se usaron solo para entrenar, con fines académicos.
 
 ## Ejecutar localmente
@@ -83,8 +106,8 @@ los ejemplos son botones grandes y la galería de platos queda en dos columnas.
 ## Limitaciones
 
 - Las fotos de entrenamiento y de prueba vienen de internet. Falta medirlo con fotos propias de celular.
-- Confunde a veces platos parecidos: chacarero con lomito, empanada de pino con la de queso,
-  curanto con paila marina, y cazuela con caldillo o carbonada.
+- Lo más difícil: el completo dinámico (el chucrut suele quedar tapado y lo confunde con el italiano),
+  el lomito con el churrasco (cerdo o vacuno) y el churrasco con otras combinaciones.
+- El as tiene solo 20 fotos y el dinámico 25: son los que más ganarían con fotos nuevas.
 - Algunas comidas ajenas casi iguales pasan como del menú: una crème brûlée como leche asada o un
   lomo saltado como chorrillana.
-- Los 26 platos nuevos tienen entre 31 y 81 fotos cada uno, menos que los 8 originales.

@@ -1,23 +1,31 @@
 {
   "motor": "SigLIP 2 base patch16-224 (Google, Apache 2.0), pesos a 8 bits",
-  "fotos_platos": 2683,
-  "fotos_ajenas": 1883,
+  "fotos_platos": 3072,
+  "fotos_ajenas": 1966,
   "umbrales": {
-    "ajena": 0.06225938889293532,
-    "segura": 0.7
+    "ajena": 0.06708981205088246,
+    "segura": 0.68,
+    "segura_tipo": 0.69
   },
   "prueba": {
-    "platos": 537,
-    "accuracy": 0.9702,
-    "top3": 0.9981,
-    "f1_macro": 0.9676,
-    "platos_segura": 0.9385,
-    "platos_dudosa": 0.0298,
-    "platos_rechazados": 0.0317,
-    "segura_y_equivocada": 0.0093,
-    "ajenas": 582,
-    "ajenas_rechazadas": 0.957,
-    "ajenas_dudosa": 0.0103,
-    "ajenas_segura": 0.0326
+    "platos": 615,
+    "accuracy": 0.9528,
+    "top3": 0.9951,
+    "f1_macro": 0.9428,
+    "platos_segura": 0.8959,
+    "platos_familia": 0.052,
+    "platos_dudosa": 0.0325,
+    "platos_rechazados": 0.0195,
+    "segura_y_equivocada": 0.013,
+    "ajenas": 602,
+    "ajenas_rechazadas": 0.9535,
+    "ajenas_dudosa": 0.0199,
+    "ajenas_segura": 0.0266,
+    "tipos": 150,
+    "tipos_accuracy": 0.9133,
+    "tipos_familia_correcta": 1.0,
+    "tipos_segura": 0.7667,
+    "tipos_segura_y_equivocada": 0.0133,
+    "tipos_respuesta_familia": 0.2067
   }
 }
