@@ -14,3 +14,6 @@ __pycache__/
 comida-chilena-cnn/
 guias_originales/
 split_nb05.npz
+
+# Fotos ajenas de prueba (Wikimedia, no se redistribuyen)
+pruebas_ood/

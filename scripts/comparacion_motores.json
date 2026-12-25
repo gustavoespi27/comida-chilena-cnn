@@ -1,0 +1,168 @@
+{
+  "imagenes": {
+    "train": 860,
+    "val": 214,
+    "no_comida": 84,
+    "otra_comida": 84
+  },
+  "MobileNetV2 (actual)": {
+    "accuracy_val": 0.9766,
+    "errores_val": 5,
+    "ic95": [
+      0.946,
+      0.99
+    ],
+    "f1_macro": 0.9774,
+    "rechazo_vecino": {
+      "no_comida": {
+        "rechazo": 1.0,
+        "auc": 0.999
+      },
+      "otra_comida": {
+        "rechazo": 0.583,
+        "auc": 0.948
+      }
+    },
+    "rechazo_confianza": {
+      "no_comida": {
+        "rechazo": 0.798,
+        "auc": 0.969
+      },
+      "otra_comida": {
+        "rechazo": 0.524,
+        "auc": 0.895
+      }
+    },
+    "fallos": [
+      "humitas_0123.jpg -> pastel_de_choclo",
+      "humitas_0086.jpg -> cazuela",
+      "sopaipilla_0151.jpg -> empanada",
+      "chacarero_0089.jpg -> cazuela",
+      "sopaipilla_0143.jpg -> humitas"
+    ],
+    "ajenas_aceptadas_por_vecino": [
+      "ceviche_0.jpg -> humitas",
+      "ceviche_4.jpg -> humitas",
+      "ceviche_5.jpg -> humitas",
+      "croissant_0.jpg -> sopaipilla",
+      "croissant_3.jpg -> empanada",
+      "croissant_4.jpg -> sopaipilla",
+      "fried_rice_0.jpg -> pastel_de_choclo",
+      "fried_rice_3.jpg -> pastel_de_choclo",
+      "fried_rice_4.jpg -> pastel_de_choclo",
+      "hamburger_0.jpg -> chacarero",
+      "hamburger_1.jpg -> chacarero",
+      "hamburger_3.jpg -> chacarero",
+      "hamburger_4.jpg -> chacarero",
+      "hamburger_5.jpg -> chacarero",
+      "ice_cream_0.jpg -> empanada",
+      "ice_cream_1.jpg -> pastel_de_choclo",
+      "ice_cream_2.jpg -> sopaipilla",
+      "paella_2.jpg -> pastel_de_choclo",
+      "paella_3.jpg -> pastel_de_choclo",
+      "pancakes_5.jpg -> empanada",
+      "pizza_0.jpg -> sopaipilla",
+      "pizza_2.jpg -> pastel_de_choclo",
+      "pizza_4.jpg -> sopaipilla",
+      "pizza_5.jpg -> pastel_de_choclo",
+      "ramen_1.jpg -> humitas",
+      "ramen_2.jpg -> chacarero",
+      "ramen_3.jpg -> cazuela",
+      "ramen_4.jpg -> cazuela",
+      "ramen_5.jpg -> cazuela",
+      "spaghetti_0.jpg -> sopaipilla",
+      "spaghetti_1.jpg -> humitas",
+      "steak_0.jpg -> humitas",
+      "steak_1.jpg -> humitas",
+      "steak_2.jpg -> chacarero",
+      "steak_3.jpg -> cazuela"
+    ]
+  },
+  "SigLIP 2": {
+    "accuracy_val": 1.0,
+    "errores_val": 0,
+    "ic95": [
+      0.982,
+      1.0
+    ],
+    "f1_macro": 1.0,
+    "rechazo_vecino": {
+      "no_comida": {
+        "rechazo": 1.0,
+        "auc": 1.0
+      },
+      "otra_comida": {
+        "rechazo": 0.976,
+        "auc": 0.99
+      }
+    },
+    "rechazo_confianza": {
+      "no_comida": {
+        "rechazo": 1.0,
+        "auc": 1.0
+      },
+      "otra_comida": {
+        "rechazo": 0.988,
+        "auc": 0.995
+      }
+    },
+    "fallos": [],
+    "ajenas_aceptadas_por_vecino": [
+      "hamburger_0.jpg -> chacarero",
+      "hamburger_4.jpg -> chacarero"
+    ],
+    "accuracy_sin_entrenar": 0.9673,
+    "accuracy_cv5": 1.0,
+    "con_clase_ajena": {
+      "no_comida": 1.0,
+      "otra_comida": 0.964,
+      "accuracy_platos": 1.0,
+      "platos_rechazados": 0.0
+    }
+  },
+  "DINOv2": {
+    "accuracy_val": 1.0,
+    "errores_val": 0,
+    "ic95": [
+      0.982,
+      1.0
+    ],
+    "f1_macro": 1.0,
+    "rechazo_vecino": {
+      "no_comida": {
+        "rechazo": 1.0,
+        "auc": 1.0
+      },
+      "otra_comida": {
+        "rechazo": 0.929,
+        "auc": 0.985
+      }
+    },
+    "rechazo_confianza": {
+      "no_comida": {
+        "rechazo": 1.0,
+        "auc": 1.0
+      },
+      "otra_comida": {
+        "rechazo": 0.929,
+        "auc": 0.987
+      }
+    },
+    "fallos": [],
+    "ajenas_aceptadas_por_vecino": [
+      "ceviche_2.jpg -> sopaipilla",
+      "hamburger_0.jpg -> chacarero",
+      "hamburger_1.jpg -> chacarero",
+      "hamburger_3.jpg -> chacarero",
+      "hamburger_4.jpg -> chacarero",
+      "pancakes_1.jpg -> sopaipilla"
+    ],
+    "accuracy_cv5": 1.0,
+    "con_clase_ajena": {
+      "no_comida": 1.0,
+      "otra_comida": 0.798,
+      "accuracy_platos": 1.0,
+      "platos_rechazados": 0.0
+    }
+  }
+}
