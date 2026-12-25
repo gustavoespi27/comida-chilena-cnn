@@ -17,3 +17,6 @@ split_nb05.npz
 
 # Fotos ajenas de prueba (Wikimedia, no se redistribuyen)
 pruebas_ood/
+
+# Platos nuevos: fotos de la web para entrenar (uso académico, no se redistribuyen)
+dataset_ampliado/

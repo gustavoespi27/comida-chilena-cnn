@@ -1,0 +1,23 @@
+{
+  "motor": "SigLIP 2 base patch16-224 (Google, Apache 2.0), pesos a 8 bits",
+  "fotos_platos": 2683,
+  "fotos_ajenas": 1883,
+  "umbrales": {
+    "ajena": 0.06225938889293532,
+    "segura": 0.7
+  },
+  "prueba": {
+    "platos": 537,
+    "accuracy": 0.9702,
+    "top3": 0.9981,
+    "f1_macro": 0.9676,
+    "platos_segura": 0.9385,
+    "platos_dudosa": 0.0298,
+    "platos_rechazados": 0.0317,
+    "segura_y_equivocada": 0.0093,
+    "ajenas": 582,
+    "ajenas_rechazadas": 0.957,
+    "ajenas_dudosa": 0.0103,
+    "ajenas_segura": 0.0326
+  }
+}

@@ -52,7 +52,7 @@ def norma(f):
 
 
 def rasgos_mobilenet(imagenes):
-    s = ort.InferenceSession(str(RAIZ / "app" / "modelo_cnn.onnx"), providers=["CPUExecutionProvider"])
+    s = ort.InferenceSession(str(RAIZ / "motor_anterior" / "modelo_cnn.onnx"), providers=["CPUExecutionProvider"])
     x = np.stack([np.asarray(i.resize((224, 224), Image.BILINEAR), dtype=np.float32) for i in imagenes])
     partes = [s.run(["caracteristicas", "probabilidades"], {"input": x[i:i + 32]}) for i in range(0, len(x), 32)]
     return norma(np.concatenate([p[0] for p in partes])), np.concatenate([p[1] for p in partes])

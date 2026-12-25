@@ -6,8 +6,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, UnidentifiedImageError
 
-from clasificador import (BASE_DIR, CONFIANZA_MINIMA, CONFIANZA_RESCATE, SIMILITUD_RESCATE,
-                          Clasificador)
+from clasificador import BASE_DIR, Clasificador
 from platos import PLATOS
 
 try:  # Fotos HEIC/HEIF de iPhone
@@ -48,11 +47,12 @@ h1, h2, h3, .pebre-titulo { font-family: 'Fraunces', Georgia, serif !important; 
 .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; margin-top: .5rem; }
 .galeria figure { margin: 0; background: #F6E7CF; border-radius: 14px; overflow: hidden; }
 .galeria img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.galeria .sin-foto { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; font-size: 3rem; }
 .galeria figcaption { padding: .35rem .5rem; font-size: .9rem; font-weight: 600; }
 [data-testid="stMain"] [data-testid="stImage"] img { max-height: 420px; object-fit: contain; }
 /* Celular: todo en una columna, textos y márgenes más compactos */
 @media (max-width: 640px) {
-  [data-testid="stMainBlockContainer"] { padding: 1rem .8rem 3rem; }
+  [data-testid="stMainBlockContainer"] { padding: 4.2rem .8rem 3rem; }
   .pebre-hero { padding: .9rem 1rem; border-radius: 14px; }
   .pebre-hero h1 { font-size: 1.55rem; }
   .pebre-hero p { font-size: .92rem; }
@@ -72,7 +72,7 @@ h1, h2, h3, .pebre-titulo { font-family: 'Fraunces', Georgia, serif !important; 
 
 # Subir VERSION_MODELO cada vez que cambie clasificador.py: invalida la caché de Streamlit,
 # que si no sigue usando el objeto creado con el código anterior.
-VERSION_MODELO = 3
+VERSION_MODELO = 4
 
 
 @st.cache_resource
@@ -87,10 +87,22 @@ except Exception as exc:
     st.stop()
 
 clases = modelo.clases
+CON_FOTO = [c for c in clases if (BASE_DIR / "ejemplos" / f"{c}.jpg").exists()]
 
 
 def ficha(indice):
     return PLATOS[clases[indice]]
+
+
+def leer(archivo):
+    """Abre la foto subida; si está dañada, cortada o es gigante, avisa y devuelve None."""
+    try:
+        imagen = Image.open(archivo)
+        imagen.load()
+        return imagen
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError, SyntaxError):
+        st.error("No pude abrir esa imagen: puede estar dañada o incompleta. Prueba con otra foto.")
+        return None
 
 
 def miniatura(nombre):
@@ -108,11 +120,16 @@ def miniatura_base64(ruta, lado=320):
 
 
 def galeria():
-    tarjetas = "".join(
-        f'<figure><img alt="{escape(PLATOS[c]["nombre"])}" '
-        f'src="data:image/jpeg;base64,{miniatura_base64(str(BASE_DIR / "ejemplos" / f"{c}.jpg"))}">'
-        f'<figcaption>{PLATOS[c]["emoji"]} {escape(PLATOS[c]["nombre"])}</figcaption></figure>'
-        for c in clases)
+    # Los platos sin foto publicable muestran su emoji.
+    def cabeza(c):
+        if c in CON_FOTO:
+            datos = miniatura_base64(str(BASE_DIR / "ejemplos" / f"{c}.jpg"))
+            return f'<img alt="{escape(PLATOS[c]["nombre"])}" src="data:image/jpeg;base64,{datos}">'
+        return f'<div class="sin-foto">{PLATOS[c]["emoji"]}</div>'
+
+    orden = CON_FOTO + [c for c in clases if c not in CON_FOTO]
+    tarjetas = "".join(f'<figure>{cabeza(c)}<figcaption>{PLATOS[c]["emoji"]} '
+                       f'{escape(PLATOS[c]["nombre"])}</figcaption></figure>' for c in orden)
     st.html(f'<div class="galeria">{tarjetas}</div>')
 
 
@@ -127,44 +144,26 @@ def barras(probabilidades, cuantas=3):
 
 
 def medidor(r):
-    # La escala parte en 40 %: bajo eso casi nada se parece y la zona de duda se vería muy angosta.
-    minimo = 0.40
-
-    def pos(s):
-        return min(max((s - minimo) / (1 - minimo), 0), 1) * 100
-
-    rescate, rechazo = pos(SIMILITUD_RESCATE), pos(modelo.sim_rechazo)
-    segura, valor = pos(modelo.sim_segura), pos(r.similitud)
-    # Zona de rescate (60 % al umbral de rechazo), en naranja suave dentro del mismo degradado:
-    # ahí la foto solo se acepta como dudosa si el modelo está muy seguro y la foto más
-    # parecida es del mismo plato.
+    # El límite se dibuja al centro; cada lado se estira por separado para que se lea bien.
+    limite, corte, propia = 50, 1 - modelo.umbrales["ajena"], 1 - r.ajena
+    valor = propia / corte * 50 if propia < corte else 50 + (propia - corte) / (1 - corte) * 50
     st.html(f"""
     <div class="medidor" style="background: linear-gradient(90deg,
-        #F4B6B6 0%, #F4B6B6 {rescate:.1f}%, #F8CC9C {rescate:.1f}%, #F8CC9C {rechazo:.1f}%,
-        #FFE19A {rechazo:.1f}%, #FFE19A {segura:.1f}%, #B9DFB0 {segura:.1f}%, #B9DFB0 100%);">
-      <span class="marca" style="left: calc({valor:.1f}% - 2px)"></span>
+        #F4B6B6 0%, #F4B6B6 {limite:.1f}%, #B9DFB0 {limite:.1f}%, #B9DFB0 100%);">
+      <span class="marca" style="left: clamp(0px, calc({valor:.1f}% - 2px), calc(100% - 4px))"></span>
     </div>
-    <div class="medidor-leyenda"><span>❌ no la conozco (bajo {modelo.sim_rechazo:.0%})</span>
-      <span>🤔 dudo</span><span>✅ la conozco (sobre {modelo.sim_segura:.0%})</span></div>
+    <div class="medidor-leyenda"><span>❌ no es de mi menú</span><span>✅ es de mi menú</span></div>
     """)
-    # Se calcula aquí (no con r.rescatada) para no depender de la versión cacheada del clasificador.
-    rescatada = r.estado != "ajena" and r.similitud < modelo.sim_rechazo
-    if rescatada:
-        st.caption(f"🟧 Zona naranja ({SIMILITUD_RESCATE:.0%} a {modelo.sim_rechazo:.0%}): por parecido "
-                   f"la descartaría, pero estoy {r.confianza:.0%} seguro y la foto más parecida "
-                   f"también es {ficha(r.indice)['nombre'].lower()}, así que la doy como dudosa.")
 
 
 def veredicto(r):
     plato = ficha(r.indice)
     if r.estado == "ajena":
         titulo = "Esto no es de mi recetario"
-        frase = ("Esta foto no corresponde a mi dataset: no es ninguno de los 8 platos que conozco.")
+        frase = (f"Esta foto no corresponde a mi dataset: no es ninguno de los {len(clases)} platos que conozco.")
     elif r.estado == "dudosa":
         titulo = f"¿{plato['emoji']} {escape(plato['nombre'])}?"
-        motivo = ("no se parece mucho a las fotos con las que aprendí"
-                  if r.similitud < modelo.sim_segura else "dudo entre varios platos")
-        frase = f"Diría que es {escape(plato['nombre'].lower())}, pero {motivo}. Tómalo con pinzas."
+        frase = f"Diría que es {escape(plato['nombre'].lower())}, pero no estoy seguro. Tómalo con pinzas."
     else:
         titulo = f"{plato['emoji']} {escape(plato['nombre'])}"
         frase = escape(plato["frases"][int(r.similitud * 1e6) % len(plato["frases"])])
@@ -175,25 +174,28 @@ def veredicto(r):
 # ---------- Barra lateral: lo que el catador conoce ----------
 with st.sidebar:
     st.markdown("### 🌶️ Hola, soy Pebre")
-    st.write("Probé **1.074 fotos** de comida chilena y aprendí a reconocer 8 platos. "
+    fotos = f"{modelo.info['fotos_platos']:,}".replace(",", ".")
+    st.write(f"Probé **{fotos} fotos** de comida chilena y aprendí a reconocer {len(clases)} platos. "
              "Si me muestras otra cosa, te lo voy a decir.")
-    st.markdown("#### Los 8 platos que conozco")
+    st.markdown(f"#### Los {len(clases)} platos que conozco")
     for clase in clases:
         p = PLATOS[clase]
         with st.expander(f"{p['emoji']} {p['nombre']}"):
-            st.image(str(BASE_DIR / "ejemplos" / f"{clase}.jpg"), width="stretch")
+            if clase in CON_FOTO:
+                st.image(str(BASE_DIR / "ejemplos" / f"{clase}.jpg"), width="stretch")
             st.write(p["descripcion"])
             st.caption(f"Dato: {p['dato']}")
     st.markdown("#### Sobre el modelo")
-    st.caption(f"MobileNetV2 con *fine-tuning* (NB05, sección 24), exportada a ONNX. "
-               f"Accuracy en validación: {modelo.ood['accuracy_validacion']:.1%} (214 fotos). "
-               f"Para detectar fotos ajenas comparo cada foto con las "
-               f"{modelo.ood['referencias']} fotos de entrenamiento.")
+    prueba = modelo.info["prueba"]
+    st.caption(f"SigLIP 2 (Google, licencia Apache 2.0) con un clasificador propio. En "
+               f"{prueba['platos']} fotos de prueba que no vio al entrenar acertó el plato en "
+               f"{prueba['accuracy']:.1%}, y rechazó {prueba['ajenas_rechazadas']:.1%} de "
+               f"{prueba['ajenas']} fotos ajenas.")
 
 # ---------- Encabezado ----------
-st.html("""<div class="pebre-hero"><h1>🌶️ Pebre, catador de comida chilena</h1>
-<p>Muéstrame un plato y te digo cuál es. Conozco 8: cazuela, chacarero, completo, empanada,
-humitas, mote con huesillo, pastel de choclo y sopaipilla.</p></div>""")
+st.html(f"""<div class="pebre-hero"><h1>🌶️ Pebre, catador de comida chilena</h1>
+<p>Muéstrame un plato y te digo cuál es. Conozco {len(clases)}: desde la
+cazuela y el completo hasta el curanto y las machas a la parmesana.</p></div>""")
 
 origen = st.segmented_control("¿De dónde viene la foto?",
                               ["📁 Subir foto", "📷 Cámara", "🍽️ Un ejemplo"],
@@ -203,25 +205,20 @@ if origen == "📁 Subir foto":
     archivo = st.file_uploader("Foto del plato (JPG, PNG, JFIF, WEBP, HEIC…)", type=FORMATOS,
                                help="En el celular, este botón también deja sacar la foto con la cámara trasera.")
     if archivo is not None:
-        try:
-            imagen = Image.open(archivo)
-            imagen.load()
-        except (UnidentifiedImageError, OSError, ValueError):
-            st.error("Eso no es una imagen que pueda abrir. Prueba con un JPG, PNG o WEBP.")
+        imagen = leer(archivo)
 elif origen == "📷 Cámara":
     foto = st.camera_input("Saca una foto al plato")
     if foto is not None:
-        imagen = Image.open(foto)
+        imagen = leer(foto)
 elif origen == "🍽️ Un ejemplo":
-    st.caption("Fotos de validación: el modelo no las vio al entrenar.")
-    elegido = st.pills("Elige un plato", clases, default=clases[0],
+    elegido = st.pills("Elige un plato", CON_FOTO, default=CON_FOTO[0],
                        format_func=lambda c: f"{PLATOS[c]['emoji']} {PLATOS[c]['nombre']}")
     if elegido:
         imagen = Image.open(BASE_DIR / "ejemplos" / f"{elegido}.jpg")
 
 if imagen is None:
     st.info("Sube una foto, saca una con la cámara o elige un ejemplo para empezar.")
-    st.markdown("#### Los 8 platos que conozco")
+    st.markdown(f"#### Los {len(clases)} platos que conozco")
     galeria()
     st.stop()
 
@@ -238,28 +235,21 @@ with col_resultado:
     if resultado.estado != "ajena":
         st.markdown("**Lo que creo, en probabilidades**")
         barras(resultado.probabilidades)
-        if resultado.confianza < CONFIANZA_MINIMA:
-            st.caption(f"Mi plato favorito no llega al {CONFIANZA_MINIMA:.0%}: estoy dividido.")
+        if resultado.estado == "dudosa":
+            st.caption(f"Mi plato favorito no llega al {modelo.umbrales['segura']:.0%}: estoy dividido.")
         p = ficha(resultado.indice)
         st.caption(f"**{p['nombre']}:** {p['descripcion']} {p['dato']}")
 
-    st.markdown("**¿Se parece a lo que conozco?**")
+    st.markdown("**¿Es de mi menú?**")
     medidor(resultado)
-    st.caption(f"Parecido con la foto de entrenamiento más cercana: {resultado.similitud:.0%}.")
 
 EXPLICACION = (
-    "Hago dos cosas con la misma red (MobileNetV2 del NB05):\n\n"
-    "1. **Clasifico:** la capa final reparte la probabilidad entre los 8 platos. "
-    "Esa probabilidad siempre suma 100 %, aunque la foto sea de un perro: por eso no basta.\n"
-    "2. **Comparo:** antes de la capa final, la red resume la foto en 1.280 números. "
-    "Busco la foto de entrenamiento con el resumen más parecido (similitud coseno, "
-    "como un kNN con k = 1). Si ni la más parecida se acerca, la foto no es de mi dataset.\n\n"
-    f"Los límites salen de las 214 fotos de validación: el {modelo.ood['cobertura_validacion']:.0%} "
-    f"de ellas supera el {modelo.sim_rechazo:.0%} de parecido, y el "
-    f"{modelo.ood['cobertura_segura']:.0%} supera el {modelo.sim_segura:.0%}. "
-    f"Si una foto queda bajo el límite pero estoy al menos {CONFIANZA_RESCATE:.0%} seguro y la foto "
-    f"más parecida es del mismo plato (con al menos {SIMILITUD_RESCATE:.0%} de parecido), "
-    "la doy como dudosa en vez de descartarla: así no rechazo platos caseros reales.")
+    "1. **Miro:** SigLIP 2, una red que ya conoce millones de imágenes, resume la foto en 768 números.\n"
+    f"2. **Decido:** un clasificador entrenado con mis fotos reparte el 100 % entre {len(clases)} platos y "
+    "una opción más: *no es de mi menú*. Esa opción la aprendí viendo pizzas, hamburguesas, sushi, "
+    "perros, calles y muchas otras cosas.\n\n"
+    f"Si *no es de mi menú* llega al {modelo.umbrales['ajena']:.0%}, descarto la foto. Si no, y mi plato "
+    f"favorito pasa el {modelo.umbrales['segura']:.0%}, respondo seguro; si no lo pasa, digo que dudo.")
 
 if resultado.estado == "ajena":
     # Sin pistas de plato: si no la conoce, no sugiere ninguno.
@@ -267,10 +257,10 @@ if resultado.estado == "ajena":
         st.markdown(EXPLICACION)
 else:
     with st.expander("🔎 ¿Por qué lo creo?"):
-        c1, c2 = st.columns([1, 2])
-        with c1:
-            ruta = miniatura(resultado.vecino)
-            if ruta:
+        ruta = miniatura(resultado.vecino)
+        c1, c2 = st.columns([1, 2]) if ruta else (None, st.container())
+        if ruta:
+            with c1:
                 st.image(ruta, caption=f"Foto de entrenamiento más parecida "
                                        f"({PLATOS[clases[resultado.clase_vecino]]['nombre']})",
                          width="stretch")
@@ -284,5 +274,5 @@ else:
                              format="percent", min_value=0.0, max_value=1.0)})
 
 st.caption("Pebre se equivoca: aprendió de fotos de internet, con buena luz y buen emplatado. "
-           "Con otras comidas parecidas (una hamburguesa, un ramen) a veces cree reconocer un "
+           "Con otras comidas parecidas (un lomo saltado, una crème brûlée) a veces cree reconocer un "
            "plato chileno. Proyecto del curso Machine Learning 2026, INACAP.")

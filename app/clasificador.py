@@ -1,4 +1,9 @@
-"""Inferencia y detección de fotos ajenas al dataset, sin depender de Streamlit."""
+"""Inferencia y detección de fotos ajenas al menú, sin depender de Streamlit.
+
+El motor (SigLIP 2, congelado) resume la foto en 768 números. Encima, un clasificador
+lineal entrenado con scripts/entrenar_motor.py reparte la probabilidad entre los platos
+y una clase extra, "ajena" (otras comidas y cosas que no son comida).
+"""
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,87 +13,70 @@ import onnxruntime as ort
 from PIL import Image, ImageOps
 
 BASE_DIR = Path(__file__).resolve().parent
-CLASES_ESPERADAS = ["cazuela", "chacarero", "completo", "empanada", "humitas",
-                    "mote_con_huesillo", "pastel_de_choclo", "sopaipilla"]
-CONFIANZA_MINIMA = 0.60
-
-# Rescate de fotos reales con poco parecido (p. ej. sopaipillas caseras o nortinas).
-# Si la similitud queda bajo el umbral de rechazo pero las dos señales coinciden
-# (el softmax está muy seguro y la foto de entrenamiento más parecida es del mismo plato),
-# la foto pasa a "dudosa" en vez de "ajena". En validación rescata 6 de las 11 fotos
-# reales que se rechazaban, todas bien clasificadas.
-SIMILITUD_RESCATE = 0.60
-CONFIANZA_RESCATE = 0.80
+LADO = 224
 
 
 @dataclass
 class Resultado:
     estado: str              # "segura", "dudosa" o "ajena"
     indice: int              # plato con mayor probabilidad
-    confianza: float         # probabilidad softmax de ese plato
-    probabilidades: np.ndarray
-    similitud: float         # coseno con la foto de entrenamiento más parecida (0 a 1)
+    confianza: float         # probabilidad de ese plato
+    probabilidades: np.ndarray  # una por plato; suman 1 menos la probabilidad de ser ajena
+    ajena: float             # probabilidad de no ser ningún plato del menú
+    similitud: float         # coseno con la foto de entrenamiento más parecida
     vecino: str              # "clase/archivo.jpg" de esa foto
     clase_vecino: int
-    rescatada: bool = False  # bajo el umbral de rechazo, pero salvada por la regla de rescate
+
+
+def preparar(imagen):
+    # RGB -> 224 x 224 (bilineal) -> float32 de 0 a 255; el motor normaliza por dentro.
+    imagen = ImageOps.exif_transpose(imagen)
+    if imagen.mode in ("RGBA", "LA", "P"):  # la transparencia se ve blanca, no negra
+        imagen = imagen.convert("RGBA")
+        fondo = Image.new("RGBA", imagen.size, "white")
+        imagen = Image.alpha_composite(fondo, imagen)
+    imagen = imagen.convert("RGB").resize((LADO, LADO), Image.BILINEAR)
+    return np.asarray(imagen, dtype=np.float32)[None, ...]
 
 
 class Clasificador:
     def __init__(self, base=BASE_DIR):
         base = Path(base)
         self.clases = json.loads((base / "class_names.json").read_text(encoding="utf-8"))
-        self.contrato = json.loads((base / "model_contract.json").read_text(encoding="utf-8"))
-        self.ood = json.loads((base / "deteccion_ood.json").read_text(encoding="utf-8"))
-        if self.clases != CLASES_ESPERADAS or self.contrato["clases"] != self.clases:
-            raise ValueError("El orden de las clases no coincide con el NB05.")
-        if self.contrato["input_shape"] != [1, 224, 224, 3]:
-            raise ValueError("El tamaño de entrada debe ser 224 × 224 RGB.")
+        self.info = json.loads((base / "evaluacion.json").read_text(encoding="utf-8"))
+        self.umbrales = self.info["umbrales"]
 
-        self.sesion = ort.InferenceSession(str(base / "modelo_cnn.onnx"),
+        opciones = ort.SessionOptions()
+        opciones.enable_cpu_mem_arena = False  # menos memoria, para servidores chicos
+        self.sesion = ort.InferenceSession(str(base / "motor_siglip2.onnx"), opciones,
                                            providers=["CPUExecutionProvider"])
-        self.entrada = self.sesion.get_inputs()[0].name
-        salidas = {o.name: o for o in self.sesion.get_outputs()}
-        if not {"probabilidades", "caracteristicas"} <= set(salidas):
-            raise ValueError("El ONNX no tiene la salida 'caracteristicas': "
-                             "ejecuta scripts/preparar_deteccion_ood.py.")
-        if salidas["probabilidades"].shape[-1] != len(self.clases):
-            raise ValueError("La forma del modelo ONNX es incompatible con el contrato.")
-
-        ref = np.load(base / "referencia_ood.npz")
-        self.referencia = ref["caracteristicas"].astype(np.float32)
-        self.etiquetas = ref["etiquetas"].astype(int)
-        self.archivos = [str(a) for a in ref["archivos"]]
-        self.sim_rechazo = 1.0 - self.ood["umbral_distancia"]
-        self.sim_segura = 1.0 - self.ood["umbral_seguro"]
-
-    @staticmethod
-    def preparar(imagen):
-        # Contrato del NB07: RGB -> 224 x 224 (bilineal) -> float32 de 0 a 255.
-        # NO se divide entre 255: el modelo aplica preprocess_input de MobileNetV2 por dentro.
-        imagen = ImageOps.exif_transpose(imagen).convert("RGB").resize((224, 224), Image.BILINEAR)
-        return np.asarray(imagen, dtype=np.float32)[None, ...]
+        z = np.load(base / "clasificador_platos.npz")
+        self.pesos, self.sesgo = z["pesos"], z["sesgo"]
+        self.referencia = z["referencia"].astype(np.float32)
+        self.etiquetas = z["etiquetas"].astype(int)
+        self.archivos = [str(a) for a in z["archivos"]]
+        if self.pesos.shape != (len(self.clases) + 1, self.referencia.shape[1]):
+            raise ValueError("class_names.json y clasificador_platos.npz no coinciden: "
+                             "ejecuta scripts/entrenar_motor.py.")
 
     def analizar(self, imagen):
-        probs, feats = self.sesion.run(["probabilidades", "caracteristicas"],
-                                       {self.entrada: self.preparar(imagen)})
-        probs = probs[0]
-        f = feats[0] / np.linalg.norm(feats[0])
-        sims = self.referencia @ f
-        j = int(np.argmax(sims))
-        similitud = float(sims[j])
-        indice = int(np.argmax(probs))
-        confianza = float(probs[indice])
+        f = self.sesion.run(None, {"imagen": preparar(imagen)})[0][0]
+        return self.decidir(f)
 
-        clase_vecino = int(self.etiquetas[j])
-        rescatable = (similitud >= SIMILITUD_RESCATE and confianza >= CONFIANZA_RESCATE
-                      and clase_vecino == indice)
-
-        if similitud < self.sim_rechazo and not rescatable:
+    def decidir(self, f):
+        z = self.pesos @ f + self.sesgo
+        p = np.exp(z - z.max())
+        p /= p.sum()
+        platos, ajena = p[:-1], float(p[-1])
+        indice = int(platos.argmax())
+        confianza = float(platos[indice])
+        if ajena >= self.umbrales["ajena"]:
             estado = "ajena"
-        elif similitud < self.sim_segura or confianza < CONFIANZA_MINIMA:
-            estado = "dudosa"
-        else:
+        elif confianza >= self.umbrales["segura"]:
             estado = "segura"
-        rescatada = similitud < self.sim_rechazo and rescatable
-        return Resultado(estado, indice, confianza, probs, similitud,
-                         self.archivos[j], clase_vecino, rescatada)
+        else:
+            estado = "dudosa"
+        similitudes = self.referencia @ f
+        j = int(similitudes.argmax())
+        return Resultado(estado, indice, confianza, platos, ajena, float(similitudes[j]),
+                         self.archivos[j], int(self.etiquetas[j]))
